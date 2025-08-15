@@ -1,0 +1,25 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ${{ values.component_name }}
+  {%- if values.description %}
+  description: ${{ values.description }}
+  {%- endif %}
+  links:
+  - url: http://helloworld.sandbox1237.opentlc.com:8080/eap-sample-app/ 
+    title: サンプルアプリ
+    icon: dashboard
+  - url: http://helloworld.sandbox1237.opentlc.com:9990/ 
+    title: JBoss EAP 管理画面
+    icon: dashboard
+  - url: https://gitlab.com/rhdh-skitamura-group/${{ values.component_name }}
+    title: Gitリポジトリ
+    icon: git
+    title: Manifest Repository
+  annotations:
+    gitlab.com/project-slug: gitlab.com/rhdh-skitamura-group/${{ values.component_name }}
+    #backstage.io/techdocs-ref: url:https://github.com/rhdh-skitamura-org/rhdh-nodejs-goldenpath
+spec:
+  type: service
+  lifecycle: production
+  owner: ${{ values.owner | dump }}

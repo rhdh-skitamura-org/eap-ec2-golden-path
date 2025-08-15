@@ -1,0 +1,129 @@
+kapiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: eap-on-ec2-template
+  title: EAP on EC2 環境作成
+  description: RHEL+EAPが稼働するEC2サーバーをプロビジョニングします。
+spec:
+  owner: user:default/skitamura7446
+  type: service
+
+  parameters:
+    - title: 新しいコンポーネントの情報を入力
+      required:
+        - component_name
+        - owner
+      properties:
+        component_name:
+          title: コンポーネント名
+          type: string
+          description: カタログに登録されるユニークなコンポーネント名 (例: my-eap-app)
+        description:
+          title: 説明
+          type: string
+          description: このコンポーネントの説明
+        #aws_region:
+        #  title: AWSリージョン
+        #  type: string
+        #  default: ap-northeast-1
+        owner:
+          title: オーナー
+          type: string
+          ui:field: OwnerPicker
+          ui:options:
+            allowedKinds: ['Group', 'User']
+
+    - title: インスタンスの設定
+      required:
+        - instance_type
+        - jvm_heap_size
+        - public_key
+        - eap_admin_user
+      properties:
+        instance_type:
+          title: サーバースペック
+          type: string
+          description: EC2インスタンスのサイズを選択してください
+          enum:
+            - t3.small
+            - t3.medium
+            - m5.large
+          enumNames:
+            - Small
+            - Medium
+            - Large
+          default: Small
+          ui:help: "Small: t3.small (2vCPU, 2GB), Medium: t3.medium (2vCPU, 4GB), Large: m5.large (2vCPU, 8GB)"
+        jvm_heap_size:
+          title: JVMヒープサイズ
+          type: string
+          description: JBoss EAPに割り当てるメモリサイズ
+          enum:
+            - 512m
+            - 1024m
+            - 2048m
+            - 4096m
+          default: 512m
+        public_key:
+          title: SSH公開鍵
+          type: string
+          description: EC2インスタンスに登録するSSH公開鍵。~/.ssh/id_rsa.pub の内容などを貼り付けてください。
+          ui:widget: textarea
+          ui:options:
+            rows: 3
+        eap_admin_user:
+          title: EAP管理ユーザー名
+          type: string
+          description: JBoss EAPの管理コンソールにログインするためのユーザー名
+          default: admin
+
+  # テンプレートからリポジトリを生成するアクション
+  steps:
+    - id: fetch-base
+      name: テンプレートの取得
+      action: fetch:template
+      input:
+        url: ./skeleton # 同じリポジトリ内のskeletonディレクトリを参照
+        values:
+          git_host_url: gitlab.com
+          git_owner_name: rhdh-skitamura-group 
+          component_name: ${{ parameters.component_name }}
+          description: ${{ parameters.description }}
+          owner: ${{ parameters.owner }}
+          #aws_region: ${{ parameters.aws_region }}
+          instance_type: ${{ parameters.instance_type }}
+          jvm_heap_size: ${{ parameters.jvm_heap_size }}
+          public_key: ${{ parameters.public_key }}
+          eap_admin_user: ${{ parameters.eap_admin_user }}
+
+    - id: timestamping
+      name: タイムスタンプ 
+      action: catalog:timestamping
+      input:
+        entityFilePath: "./catalog-info.yaml"
+        writeToFile: "./catalog-info.yaml"
+
+    - id: publish-app-to-gitlab
+      name: GitLabへの公開 
+      action: publish:gitlab
+      input:
+        repoUrl: gitlab.com?owner=rhdh-skitamura-group&repo=${{ parameters.component_name }}
+        repoVisibility: public
+        sourcePath: .
+        defaultBranch: develop
+        protectDefaultBranch: false
+
+    - id: register
+      name: カタログへの登録
+      action: catalog:register
+      input:
+        repoContentsUrl: ${{ steps['publish-app-to-github'].output.repoContentsUrl }} 
+        catalogInfoPath: '/catalog-info.yaml'
+
+  output:
+    links:
+      - title: Gitリポジトリを開く
+        url: ${{ steps['publish-app-to-github'].output.remoteUrl }}
+      - title: コンポーネントを開く
+        icon: catalog
+        entityRef: ${{ steps['register'].output.entityRef }}
